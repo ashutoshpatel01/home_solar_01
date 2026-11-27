@@ -1,0 +1,104 @@
+# ==============================
+# Python
+# ==============================
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# ==============================
+# Node.js and React
+# ==============================
+node_modules/
+dist/
+build/
+.vite/
+coverage/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ==============================
+# Environment variables
+# ==============================
+.env
+.env.*
+!.env.example
+
+# ==============================
+# Raw datasets and uploads
+# ==============================
+*.csv
+*.xlsx
+*.parquet
+ml/data/
+uploads/
+upload_staging/
+
+# ==============================
+# SQLite database
+# ==============================
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# ==============================
+# ML models and checkpoints
+# ==============================
+*.joblib
+*.pkl
+*.pickle
+*.pt
+*.pth
+*.ckpt
+ml/models/*
+!ml/models/.gitkeep
+
+# ==============================
+# Generated reports
+# ==============================
+ml/reports/*
+!ml/reports/.gitkeep
+
+# ==============================
+# Temporary patches and backups
+# ==============================
+*_backup_*/
+*_patch/
+*.bak
+*.backup
+*.zip
+*.tmp
+
+# ==============================
+# Logs
+# ==============================
+*.log
+logs/
+
+# ==============================
+# IDE and editor
+# ==============================
+.vscode/
+.idea/
+*.swp
+
+# ==============================
+# Operating system
+# ==============================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ==============================
+# Temporary testing scripts
+# ==============================
+ml/prepare_adaptive_ui.py
+ml/check_new_data.py

@@ -1,0 +1,1 @@
+{"name":"homesolar-frontend","version":"1.0.0","private":true,"type":"module","scripts":{"dev":"vite --host localhost --port 5173 --strictPort","build":"vite build","preview":"vite preview"},"dependencies":{"react":"^19.0.0","react-dom":"^19.0.0","recharts":"^2.15.0"},"devDependencies":{"@vitejs/plugin-react":"6.3.0","vite":"8.4.0"}}
