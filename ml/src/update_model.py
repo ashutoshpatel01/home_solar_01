@@ -23,7 +23,7 @@ def append_readings(path):
     existing = load()
     if not existing.empty and df.timestamp.min() <= existing.timestamp.max():
         raise ValueError('New readings must be later than existing data.')
-    store(df)
+    store(df, append_only=True)
     return len(df)
 
 if __name__ == '__main__':

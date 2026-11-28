@@ -1,0 +1,50 @@
+{
+  "house_id": "BR02",
+  "weather_id": "M01",
+  "timezone": "Asia/Kolkata",
+  "electricity_file": "data/raw/electricity/BR02.csv",
+  "weather_file": "data/raw/weather/M01.csv",
+  "electricity_timestamp": "x_Timestamp",
+  "electricity_value": "t_kWh",
+  "electricity_mode": "interval",
+  "electricity_unit": "kWh",
+  "electricity_interval_minutes": "auto",
+  "electricity_timestamp_label": "end",
+  "weather_timestamp": "date_ist",
+  "temperature_column": "temperature_2m",
+  "humidity_column": "relative_humidity_2m",
+  "cloud_column": null,
+  "radiation_column": "shortwave_radiation",
+  "weather_timestamp_label": "end",
+  "weather_interval_minutes": 60,
+  "latitude": 28.2375,
+  "longitude": 79.1875,
+  "tariff": {
+    "name": "UPPCL FY 2026-27 LMV-1(c)(2) urban non-lifeline; 2 kW; base charges only",
+    "slabs": [
+      {
+        "up_to": 100,
+        "rate": 5.5
+      },
+      {
+        "up_to": 150,
+        "rate": 5.5
+      },
+      {
+        "up_to": 300,
+        "rate": 6
+      },
+      {
+        "up_to": null,
+        "rate": 6.5
+      }
+    ],
+    "fixed_monthly": 220,
+    "export_rate": 0,
+    "contracted_load_kw": 2,
+    "fixed_rate_per_kw": 110,
+    "category": "LMV-1(c)(2)",
+    "source": "https://www.uprvunl.org/sites/default/files/Public%20Notice/Letter_No.%20276-with-all-attachment-06.07.2026.pdf",
+    "note": "No export credit assumed. Excludes duties, FPPAS, rebates and other adjustments."
+  }
+}

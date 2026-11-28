@@ -4,24 +4,42 @@ import numpy as np
 import pandas as pd
 from .config import CFG
 from .etl import electricity_hourly, weather_hourly
-from .database import connect, load
+from .database import connect, load_from
 
 
-def select_meter(text, meter):
-    df = pd.read_csv(io.StringIO(text), encoding='utf-8-sig')
-    df.columns = df.columns.str.strip().str.lstrip('\ufeff')
-    total = len(df)
-    if 'meter' not in df:
-        raise ValueError('Raw CSV must contain meter column to verify household identity.')
-    df = df[df.meter.astype(str).str.strip().str.upper() == meter.upper()].copy()
-    if df.empty:
-        raise ValueError(f'No records for {meter} in uploaded CSV.')
-    return df, total
+def select_meter_chunked(source, meter, weather=False):
+    from pathlib import Path
+    source = source if isinstance(source, Path) else io.StringIO(source)
+    keys = ([CFG['weather_timestamp'], CFG['temperature_column'], CFG['humidity_column'], CFG['radiation_column'], CFG.get('cloud_column'), 'lat', 'lon'] if weather else [CFG['electricity_timestamp'], CFG['electricity_value']])
+    wanted = {'meter', *[k for k in keys if k]}
+    parts, total = [], 0
+    for chunk in pd.read_csv(source, encoding='utf-8-sig', chunksize=100_000, usecols=lambda c: c.strip().lstrip('\ufeff') in wanted):
+        chunk.columns = chunk.columns.str.strip().str.lstrip('\ufeff')
+        total += len(chunk)
+        if 'meter' not in chunk:
+            raise ValueError('Raw CSV must contain meter column.')
+        selected = chunk.loc[chunk.meter.astype(str).str.strip().str.upper()==meter.upper()].copy()
+        if weather and not selected.empty:
+            if not {'lat','lon'}.issubset(selected.columns):
+                raise ValueError('Weather CSV needs lat and lon to verify the M01 location.')
+            lat = pd.to_numeric(selected.lat, errors='coerce')
+            lon = pd.to_numeric(selected.lon, errors='coerce')
+            selected = selected.loc[(lat-CFG['latitude']).abs().le(1e-5)&(lon-CFG['longitude']).abs().le(1e-5)]
+        if not selected.empty:
+            parts.append(selected)
+    if not parts:
+        detail = f" at ({CFG['latitude']}, {CFG['longitude']})" if weather else ''
+        raise ValueError(f'No records for {meter}{detail} in uploaded CSV.')
+    return pd.concat(parts,ignore_index=True), total
+
+
+def select_meter(source, meter, weather=False):
+    return select_meter_chunked(source, meter, weather)
 
 
 def process_raw(electricity_csv, weather_csv, commit=False):
     e_raw, e_total = select_meter(electricity_csv, CFG['house_id'])
-    w_raw, w_total = select_meter(weather_csv, CFG['weather_id'])
+    w_raw, w_total = select_meter(weather_csv, CFG['weather_id'], weather=True)
     e = electricity_hourly(e_raw)
     w = weather_hourly(w_raw)
     df = e.to_frame().join(w, how='left').reset_index()
@@ -36,7 +54,7 @@ def process_raw(electricity_csv, weather_csv, commit=False):
     # Serialize concurrent writes and recheck cutoff inside the transaction.
     con = connect()
     try:
-        con.execute('BEGIN IMMEDIATE')
+        con.execute('LOCK TABLE readings IN SHARE ROW EXCLUSIVE MODE')
         latest = con.execute('SELECT MAX(timestamp) FROM readings').fetchone()[0]
         cutoff = pd.Timestamp(latest).tz_convert(CFG['timezone']) if latest else None
         fresh = valid if cutoff is None else valid[valid.timestamp > cutoff]
@@ -50,13 +68,12 @@ def process_raw(electricity_csv, weather_csv, commit=False):
                   'weather_rows': w_total, 'weather_selected': len(w_raw),
                   'hourly_slots': len(df), 'incomplete_hours': len(df)-len(valid),
                   'old_hours_skipped': len(valid)-len(fresh), 'ready': len(fresh),
-                  'latest_stored': latest, 'first_new': rows.timestamp.iloc[0] if len(rows) else None,
+                  'latest_stored': cutoff.isoformat() if cutoff is not None else None, 'first_new': rows.timestamp.iloc[0] if len(rows) else None,
                   'last_new': rows.timestamp.iloc[-1] if len(rows) else None,
                   'preview': rows.head(10).to_dict('records'), 'added': 0}
         # Existing training uses a seven-day rolling history; report usable new features.
         from .features import make_features, FEATURES
-        old = pd.read_sql_query('SELECT * FROM readings ORDER BY timestamp', con)
-        old.timestamp = pd.to_datetime(old.timestamp, utc=True).dt.tz_convert(CFG['timezone'])
+        old = load_from(con)
         combined = pd.concat([old, fresh], ignore_index=True)
         if len(combined) and len(fresh):
             features = make_features(combined).dropna(subset=FEATURES+['consumption_kwh'])
@@ -66,7 +83,8 @@ def process_raw(electricity_csv, weather_csv, commit=False):
         if commit:
             if rows.empty:
                 raise ValueError('No complete new hours after latest stored record. Use later BR02/M01 data or an isolated replay database.')
-            con.executemany('INSERT INTO readings (timestamp,consumption_kwh,temperature,humidity,cloud,radiation) VALUES (?,?,?,?,?,?)', rows.itertuples(index=False,name=None))
+            with con.cursor() as cur:
+                cur.executemany('INSERT INTO readings (timestamp,consumption_kwh,temperature,humidity,cloud,radiation) VALUES (%s,%s,%s,%s,%s,%s)', ((pd.Timestamp(r[0]).to_pydatetime(), *r[1:]) for r in rows.itertuples(index=False,name=None)))
             result['added'] = len(rows)
         con.commit()
         return result

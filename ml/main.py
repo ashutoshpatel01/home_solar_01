@@ -3,7 +3,7 @@ import joblib
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from src.config import CFG, MODEL
-from src.database import load
+from src.database import load, connect, database_label
 from src.predict import predict
 from src.weather import forecast
 from src.solar import energy_balance
@@ -40,7 +40,9 @@ class Reading(BaseModel):
 
 @app.get('/health')
 def health():
-    return {'status':'running','model_ready':MODEL.exists(),'house_id':CFG['house_id']}
+    with connect() as con:
+        con.execute('SELECT 1 FROM readings LIMIT 1')
+    return {'status':'running','model_ready':MODEL.exists(),'house_id':CFG['house_id'],'database_engine':'PostgreSQL','database_path':database_label()}
 
 @app.get('/model/info')
 def info():
@@ -97,7 +99,7 @@ def readings(rows: list[Reading]):
             old = load()
             if df.timestamp.duplicated().any() or (df.timestamp != df.timestamp.dt.floor('h')).any() or (not old.empty and df.timestamp.min()<=old.timestamp.max()):
                 raise ValueError('Readings must be unique hourly timestamps after existing data.')
-            store(df)
+            store(df, append_only=True)
             return {'added':len(df)}
         except ValueError as e:
             raise HTTPException(400,str(e)) from e
@@ -133,3 +135,6 @@ from src.retrain_history import retrain_logged, history as retraining_history
 def model_history():
     with update_lock:
         return retraining_history()
+
+from src.large_upload import register as register_large_uploads
+register_large_uploads(app, update_lock)

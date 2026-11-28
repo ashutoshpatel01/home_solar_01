@@ -10,6 +10,7 @@ from src.features import FEATURES, WEATHER, make_features
 
 
 def main():
+    raise SystemExit("Legacy SQLite replay disabled after PostgreSQL migration. Use an independently configured test database.")
     df = load().set_index('timestamp').asfreq('h').reset_index()
     n = len(df)
     good = df[['consumption_kwh', *WEATHER]].notna().all(axis=1)
