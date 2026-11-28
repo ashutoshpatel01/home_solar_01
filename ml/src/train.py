@@ -42,6 +42,8 @@ def train(update=False):
         print('Update comparison:',new_score,old_score,'accepted:',accepted)
     test = score(selected,df,b,n)
     report = {'selected':name,'validation':metrics,'test':test,'accepted':accepted,'trained_at':datetime.now(timezone.utc).isoformat(),'training_rows':len(x),'data_end':df.timestamp.iloc[-1].isoformat()}
+    from .model_performance import estimator_size
+    report['model_bytes'] = estimator_size(selected)
     if accepted:
         bundle = {'model':selected,'name':name,'features':FEATURES,'data_end':df.timestamp.iloc[-1],'report':report}
         temp = MODEL.with_suffix('.tmp')
@@ -76,6 +78,8 @@ def update_existing(df):
         new_score = score(candidate,df,start,end)
         accepted = new_score['mae'] <= old_score['mae']
         report = {'selected':'random_forest','accepted':accepted,'old':old_score,'candidate':new_score,'test':new_score,'training_rows':len(x),'new_training_rows':new_rows,'evaluation_start':df.timestamp.iloc[start].isoformat(),'trained_at':datetime.now(timezone.utc).isoformat(),'data_end':df.timestamp.iloc[-1].isoformat()}
+        from .model_performance import estimator_size
+        report['model_bytes'] = estimator_size(candidate)
         if accepted:
             bundle = {'model':candidate,'name':'random_forest','features':FEATURES,'data_end':df.timestamp.iloc[-1],'report':report}
             temp = MODEL.with_suffix('.tmp')

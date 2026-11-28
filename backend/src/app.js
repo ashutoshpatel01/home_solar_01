@@ -22,6 +22,7 @@ app.get('/api/forecast/dates',async(req,res)=>{
  if(window.every((r,j)=>Date.parse(r.timestamp)===start+j*3600000) && window.slice(0,168).every(r=>r.consumption_kwh!==null) && window.slice(168).every(r=>r.temperature!==null&&r.humidity!==null&&r.radiation!==null)) dates.push(rows[i].timestamp);
  }res.json({dates});
 });
+app.get('/api/model/performance',async(req,res)=>res.json(await ml('GET','/model/performance')));
 app.get('/api/model/info',async(req,res)=>res.json(await ml('GET','/model/info')));
 app.post('/api/predict',async(req,res)=>{
  const {scenario_days,...input}=req.body || {};const days=scenario_days===undefined?30:Number(scenario_days);

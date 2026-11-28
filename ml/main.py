@@ -44,6 +44,15 @@ def health():
         con.execute('SELECT 1 FROM readings LIMIT 1')
     return {'status':'running','model_ready':MODEL.exists(),'house_id':CFG['house_id'],'database_engine':'PostgreSQL','database_path':database_label()}
 
+from src.model_performance import performance
+
+@app.get('/model/performance')
+def model_performance():
+    with update_lock:
+        if not MODEL.exists():
+            raise HTTPException(404,'Train model first.')
+        return performance()
+
 @app.get('/model/info')
 def info():
     if not MODEL.exists():
